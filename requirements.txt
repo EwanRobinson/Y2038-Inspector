@@ -1,0 +1,106 @@
+# ==============================================================================
+# Y2038 Inspector  –  requirements.txt
+# ==============================================================================
+# Version      : 0.12.8
+# Author       : Fuzzy Duck
+# Base system  : Ubuntu 24.04.x LTS (Noble Numbat) – Desktop  (also Win/macOS)
+# Python       : 3.12.x  (system default on Ubuntu 24.04; 3.9+ supported)
+# For          : Academic use only
+#
+# The tool is a self-contained PASSIVE analyser. It reads PCAP/PCAPNG files only and emits no network traffic. Its single third-party dependency is Scapy; everything else it uses is in the Python standard library.
+#
+# IMPORTANT – Ubuntu 24.04 enforces PEP 668
+# ──────────────────────────────────────────
+# The system Python is "externally managed". A bare `pip install` outside a virtual environment fails with: error: externally-managed-environment
+# Always use a venv (Section 2). Do NOT use --break-system-packages.
+# Reference: PEP 668 – https://peps.python.org/pep-0668/
+#
+# HOW TO INSTALL (read top-to-bottom, in order)
+# ──────────────────────────────────────────────
+# STEP 1  System packages (apt)       – see SECTION 1 below
+# STEP 2  Python virtual environment  – see SECTION 2 below
+# STEP 3  pip packages (this file)    – pip install -r requirements.txt
+#
+# References
+# ──────────────────────────────────────────────────────────────────────
+# PEP 668:        https://peps.python.org/pep-0668/
+# Scapy install:  https://scapy.readthedocs.io/en/latest/installation.html
+# ==============================================================================
+
+
+# ==============================================================================
+# SECTION 1  –  SYSTEM PACKAGES   (run once, with sudo, before the venv)
+# ==============================================================================
+#
+# ── 1a. Core Python tooling ───────────────────────────────────────────────────
+#   sudo apt update
+#   sudo apt install -y python3-full python3-pip python3-venv \
+#                       python3-dev build-essential
+#   python3 --version          # expect: Python 3.12.x (or 3.9+)
+#
+# ── 1b. tkinter (GUI – included in python3-full; install separately if minimal)
+#   sudo apt install -y python3-tk
+#   python3 -c "import tkinter; print(tkinter.TkVersion)"   # expect: 8.6+
+#
+# ── 1c. libpcap (Scapy system dependency for PCAP reading) ────────────────────
+#   sudo apt install -y libpcap-dev tcpdump
+#   ldconfig -p | grep libpcap
+#   # NOTE: passive PCAP reading does NOT require root at runtime.
+#
+# ── 1d. cups-client (for File › Print on Linux; optional) ─────────────────────
+#   sudo apt install -y cups-client
+#   which lpr           # expect: /usr/bin/lpr
+
+
+# ==============================================================================
+# SECTION 2  –  PYTHON VIRTUAL ENVIRONMENT  (mandatory on Ubuntu 24.04)
+# ==============================================================================
+#
+#   cd /path/to/y2038_inspector
+#   python3 -m venv venv
+#   source venv/bin/activate            # prompt shows (venv)
+#   python3 -m pip install --upgrade pip
+#   pip install -r requirements.txt
+#
+#   Verify:
+#     python3 -c "import scapy; print(scapy.__version__)"    # expect: 2.5.0+
+
+
+# ==============================================================================
+# SECTION 3  –  PIP PACKAGES  (the only non-stdlib requirement)
+# Everything below this banner that is not a comment is read by pip.
+# ==============================================================================
+
+# ── Scapy ─────────────────────────────────────────────────────────────────────
+# PCAP/PCAPNG streaming read via scapy.utils.PcapReader (not rdpcap(), so
+# multi-GB OT captures are processed without loading fully into RAM), per-packet
+# layer inspection, one-line summaries, AND the native OT protocol layers used
+# by Module 03's recognition engine:
+#   • scapy.contrib.modbus   – Modbus/TCP dissection
+#   • scapy pnio layer       – PROFINET (EtherType 0x8892)
+# These ship with Scapy; no separate OT protocol library is required. The
+# S7comm, DNP3 and BACnet recognisers use stdlib-only byte/port heuristics.
+#
+# PyPI:   https://pypi.org/project/scapy/
+# Docs:   https://scapy.readthedocs.io/en/latest/
+scapy>=2.5.0
+
+
+# ==============================================================================
+# SECTION 4  –  STDLIB PACKAGES  (no pip install required; reference only)
+# ==============================================================================
+# argparse    y2038_inspector.py        CLI flag parsing
+# csv         modules/file_loader.py     CSV export (DictWriter)
+# datetime    modules/file_loader.py     UTC timestamp formatting
+# os          modules/file_loader.py     file size, os.startfile (Win print)
+# pathlib     modules/file_loader.py     cross-platform paths
+# subprocess  modules/file_loader.py     POSIX printing via lpr / lp
+# sys         y2038_inspector.py         sys.exit, platform detection
+# tempfile    modules/file_loader.py     temp spool file for print jobs
+# threading   modules/file_loader.py     background load + recognition thread
+# tkinter     modules/gui_main.py        GUI framework
+# tkinter.ttk modules/gui_main.py        themed widgets (Treeview, etc.)
+# typing      modules/protocol_dissector.py  type hints
+#
+# Reference: https://docs.python.org/3.12/library/index.html
+# ==============================================================================
