@@ -102,21 +102,16 @@ except Exception:                                  # noqa: BLE001
 
 
 # ---------------------------------------------------------------------------
-# COLOUR PALETTE
+# COLOUR PALETTE & FONTS
 # ---------------------------------------------------------------------------
+# The palette and the two font families live in modules.theme so gui_main and
+# file_loader share one source of truth (change the theme in one place).
 
-COLOURS = {
-    "bg_dark":    "#0d1117",
-    "bg_mid":     "#161b22",
-    "bg_light":   "#21262d",
-    "fg_primary": "#c9d1d9",
-    "fg_accent":  "#00CC66",
-    "fg_amber":   "#f0a500",
-    "fg_dim":     "#484f58",
-    "separator":  "#30363d",
-    "menu_bg":    "#1c2128",
-    "menu_fg":    "#c9d1d9",
-}
+from modules.theme import (
+    COLOURS,
+    FONT_UI, FONT_UI_SMALL, FONT_UI_BOLD, FONT_UI_TITLE,
+    FONT_MONO, FONT_MONO_BOLD,
+)
 
 # The header logo is the 4-row block wordmark assembled in the launcher
 # (the single source of truth for VERSION). gui_main simply renders
@@ -179,7 +174,7 @@ class CollapsibleSection(tk.Frame):
             bg=COLOURS["bg_mid"], fg=COLOURS["fg_accent"],
             activebackground=COLOURS["bg_mid"],
             activeforeground=COLOURS["fg_primary"],
-            font=("Courier New", 10, "bold"),
+            font=FONT_UI_BOLD,
             relief="flat", bd=0, padx=8, pady=3, cursor="hand2",
         )
         self._btn.grid(row=0, column=0, sticky="ew")
@@ -232,11 +227,9 @@ class ProtocolPanel(ttk.LabelFrame):
     """
 
     def __init__(self, parent: tk.Widget, protocols: list, **kwargs) -> None:
-        super().__init__(
-            parent,
-            text="  Module 03 – OT Protocol Recognition (passive, scored)  ",
-            **kwargs,
-        )
+        # No LabelFrame title: the collapsible section bar carries the module
+        # name, so setting one here only to blank it later is avoided.
+        super().__init__(parent, **kwargs)
         self._protocols = protocols
         self._summary_by_name: dict = {}     # name -> summary dict
         self._build()
@@ -249,13 +242,13 @@ class ProtocolPanel(ttk.LabelFrame):
         tk.Label(
             self, textvariable=self._summary_var,
             bg=COLOURS["bg_mid"], fg=COLOURS["fg_accent"],
-            font=("Courier New", 10, "bold"), anchor="w",
+            font=FONT_UI_BOLD, anchor="w",
         ).grid(row=0, column=0, sticky="ew", padx=10, pady=(8, 1))
 
         tk.Label(
             self, text="Double-click a protocol row to view the evidence.",
             bg=COLOURS["bg_mid"], fg=COLOURS["fg_dim"],
-            font=("Courier New", 8), anchor="w",
+            font=FONT_UI_SMALL, anchor="w",
         ).grid(row=1, column=0, sticky="ew", padx=10, pady=(0, 4))
 
         wrap = tk.Frame(self, bg=COLOURS["bg_mid"])
@@ -406,7 +399,7 @@ class EvidenceWindow(tk.Toplevel):
         tk.Label(
             self, text=f"{lamp}  {name}  —  {status.upper()}",
             bg=COLOURS["bg_mid"], fg=colour,
-            font=("Courier New", 11, "bold"), anchor="w", padx=10, pady=8,
+            font=FONT_UI_TITLE, anchor="w", padx=10, pady=8,
         ).grid(row=0, column=0, sticky="ew")
 
         packets = row.get("packets", 0)
@@ -517,7 +510,7 @@ class Tooltip:
             tw, text=self.text, justify="left",
             bg=COLOURS["menu_bg"], fg=COLOURS["fg_primary"],
             relief="solid", borderwidth=1,
-            font=("Courier New", 8), padx=6, pady=4, wraplength=340,
+            font=FONT_UI_SMALL, padx=6, pady=4, wraplength=340,
         ).pack()
 
     def _hide(self, _e=None) -> None:
@@ -567,11 +560,8 @@ class TimeAnalysisPanel(ttk.LabelFrame):
     """
 
     def __init__(self, parent: tk.Widget, **kwargs) -> None:
-        super().__init__(
-            parent,
-            text="  Module 05 – Time-Field Analysis (Y2036 / Y2038 exposure)  ",
-            **kwargs,
-        )
+        # Title lives in the collapsible section bar (see _build_module_*).
+        super().__init__(parent, **kwargs)
         self._by_protocol: dict = {}     # protocol -> TimeAnalysis
         self._analysing = False
         self._spin_after = None
@@ -591,15 +581,23 @@ class TimeAnalysisPanel(ttk.LabelFrame):
         hdr.columnconfigure(0, weight=1)
 
         self._summary_var = tk.StringVar(value="")
-        tk.Label(
+        self._summary_label = tk.Label(
             hdr, textvariable=self._summary_var,
             bg=COLOURS["bg_mid"], fg=COLOURS["fg_accent"],
-            font=("Courier New", 10, "bold"), anchor="w",
-        ).grid(row=0, column=0, sticky="ew")
+            font=FONT_UI_BOLD, anchor="w", justify="left",
+        )
+        self._summary_label.grid(row=0, column=0, sticky="ew")
+        # Wrap the verdict text within whatever width is left of the Sample
+        # control, so a long summary no longer runs underneath the combobox.
+        hdr.bind(
+            "<Configure>",
+            lambda e: self._summary_label.configure(
+                wraplength=max(160, e.width - 170)),
+        )
 
         tk.Label(
             hdr, text="Sample:", bg=COLOURS["bg_mid"],
-            fg=COLOURS["fg_primary"], font=("Courier New", 9),
+            fg=COLOURS["fg_primary"], font=FONT_UI_SMALL,
         ).grid(row=0, column=1, sticky="e", padx=(10, 4))
 
         self._sample_var = tk.StringVar(value="5%")
@@ -621,7 +619,7 @@ class TimeAnalysisPanel(ttk.LabelFrame):
         tk.Label(
             self, text="Double-click a protocol for the full reasoning.",
             bg=COLOURS["bg_mid"], fg=COLOURS["fg_dim"],
-            font=("Courier New", 8), anchor="w",
+            font=FONT_UI_SMALL, anchor="w",
         ).grid(row=1, column=0, sticky="ew", padx=10, pady=(0, 4))
 
         wrap = tk.Frame(self, bg=COLOURS["bg_mid"])
@@ -795,7 +793,7 @@ class TimeReasoningWindow(tk.Toplevel):
             self,
             text=f"{a.protocol}   —   {_VERDICT_LABEL.get(a.verdict, a.verdict).upper()}",
             bg=COLOURS["bg_mid"], fg=colour,
-            font=("Courier New", 11, "bold"), anchor="w", padx=10, pady=8,
+            font=FONT_UI_TITLE, anchor="w", padx=10, pady=8,
         ).grid(row=0, column=0, sticky="ew")
 
         facts = (
@@ -939,8 +937,8 @@ class Y2038InspectorApp:
         self._apply_styles()
         self._build_menu()
         self._build_header()
-        self._build_howto_panel()
-        self._build_scroll_canvas()
+        self._build_howto_section()
+        self._build_modules_area()
         self._build_module_protocol_panel()
         self._build_module_time_panel()
         self._build_module_file_loader()
@@ -996,14 +994,14 @@ class Y2038InspectorApp:
         style.configure("TLabelframe.Label",
             background=COLOURS["bg_mid"],
             foreground=COLOURS["fg_accent"],
-            font=("Courier New", 10, "bold"))
+            font=FONT_UI_BOLD)
 
         style.configure("TButton",
             background=COLOURS["bg_light"],
             foreground=COLOURS["fg_primary"],
             bordercolor=COLOURS["separator"],
             focuscolor=COLOURS["fg_accent"],
-            font=("Courier New", 10))
+            font=FONT_UI)
         style.map("TButton",
             background=[("active", COLOURS["fg_accent"])],
             foreground=[("active", COLOURS["bg_dark"])])
@@ -1011,7 +1009,9 @@ class Y2038InspectorApp:
         style.configure("TLabel",
             background=COLOURS["bg_dark"],
             foreground=COLOURS["fg_primary"],
-            font=("Courier New", 9))
+            font=FONT_UI)
+
+        style.configure("TCombobox", font=FONT_UI)
 
         style.configure("TSeparator",
             background=COLOURS["separator"])
@@ -1021,21 +1021,51 @@ class Y2038InspectorApp:
             troughcolor=COLOURS["bg_dark"],
             arrowcolor=COLOURS["fg_primary"])
 
-        # Treeview (packet table) dark styling
+        # Treeview (packet table) dark styling. Row height is derived from the
+        # font's actual line height (plus a little padding) rather than a fixed
+        # pixel value, so rows aren't clipped on HiDPI / fractional-scaling
+        # displays where 9pt Courier is taller than 18px.
+        import tkinter.font as tkfont
+        _tree_font = tkfont.Font(family="Courier New", size=9)
+        _row_height = _tree_font.metrics("linespace") + 6
         style.configure("Treeview",
             background=COLOURS["bg_dark"],
             foreground=COLOURS["fg_primary"],
             fieldbackground=COLOURS["bg_dark"],
-            font=("Courier New", 9),
-            rowheight=18)
+            font=FONT_MONO,
+            rowheight=_row_height)
         style.configure("Treeview.Heading",
             background=COLOURS["bg_mid"],
             foreground=COLOURS["fg_accent"],
-            font=("Courier New", 9, "bold"),
+            font=FONT_MONO_BOLD,
             relief="flat")
         style.map("Treeview",
             background=[("selected", COLOURS["fg_accent"])],
             foreground=[("selected", COLOURS["bg_dark"])])
+
+        # Combobox: the field and its arrow must follow the dark theme, or it
+        # renders as a bright light-grey box. The drop-down list is a separate
+        # popdown Listbox styled via the option database.
+        style.configure("TCombobox",
+            fieldbackground=COLOURS["bg_light"],
+            background=COLOURS["bg_light"],
+            foreground=COLOURS["fg_primary"],
+            arrowcolor=COLOURS["fg_primary"],
+            bordercolor=COLOURS["separator"],
+            selectbackground=COLOURS["bg_light"],
+            selectforeground=COLOURS["fg_primary"])
+        style.map("TCombobox",
+            fieldbackground=[("readonly", COLOURS["bg_light"])],
+            foreground=[("readonly", COLOURS["fg_primary"])],
+            selectbackground=[("readonly", COLOURS["bg_light"])],
+            selectforeground=[("readonly", COLOURS["fg_primary"])])
+        self.root.option_add("*TCombobox*Listbox.background", COLOURS["bg_light"])
+        self.root.option_add("*TCombobox*Listbox.foreground", COLOURS["fg_primary"])
+        self.root.option_add("*TCombobox*Listbox.selectBackground", COLOURS["fg_accent"])
+        self.root.option_add("*TCombobox*Listbox.selectForeground", COLOURS["bg_dark"])
+        # Menus use the proportional UI face too (option_add wants a font
+        # string, not a tuple).
+        self.root.option_add("*Menu.font", "{%s} %d" % (FONT_UI[0], FONT_UI[1]))
 
     # ------------------------------------------------------------------
     # Menu bar
@@ -1306,9 +1336,8 @@ class Y2038InspectorApp:
     # ------------------------------------------------------------------
 
     def _show_howto(self) -> None:
-        """Help › Show How-To – expand the how-to panel if collapsed."""
-        if not self._howto_visible:
-            self._toggle_howto()
+        """Help › Show How-To – expand the how-to section if collapsed."""
+        self._howto_section.set_open(True)
 
     def _show_about(self) -> None:
         """Help › About – show a simple About dialog."""
@@ -1319,7 +1348,7 @@ class Y2038InspectorApp:
             "for Operational Technology Networks.\n\n"
             "MSc Ethical Hacking and Cyber Security\n"
             "Research Thesis Tool\n\n"
-            "Author: Fuzzy Duck\n"
+            "Author: Ewan Robinson\n"
             "For academic use only.",
             parent=self.root)
 
@@ -1358,37 +1387,23 @@ class Y2038InspectorApp:
         header.insert("1.0", _HEADER_ART)
         header.configure(state="disabled")
 
-    def _build_howto_panel(self) -> None:
+    def _build_howto_section(self) -> None:
         """
-        Build the collapsible How-To toggle panel (row 1).
-
-        Initially collapsed; expanded via menu or toggle button.
+        How-To / Overview as a CollapsibleSection (row 1) - the same collapse
+        mechanism every module uses, rather than a bespoke toggle button. Starts
+        collapsed; the Help menu expands it.
         """
-        self._howto_visible = False
-
-        toggle_frame = ttk.Frame(self.root)
-        toggle_frame.grid(row=1, column=0, sticky="ew", padx=10, pady=(4, 2))
-        toggle_frame.columnconfigure(1, weight=1)
-
-        self._howto_btn = ttk.Button(
-            toggle_frame,
-            text="▶  Show How-To / Overview",
-            command=self._toggle_howto,
-            width=28,
+        self._howto_section = CollapsibleSection(
+            self.root, "How-To / Overview", start_open=False,
         )
-        self._howto_btn.grid(row=0, column=0, sticky="w")
-
-        ttk.Separator(toggle_frame, orient="horizontal").grid(
-            row=0, column=1, sticky="ew", padx=(10, 0)
-        )
-
-        # How-To panel (gridded/ungridded by _toggle_howto)
-        self._howto_frame = tk.Frame(self.root, bg=COLOURS["bg_dark"])
+        self._howto_section.grid(row=1, column=0, sticky="ew", padx=10, pady=(4, 0))
+        self._howto_section.body.columnconfigure(0, weight=1)
+        self._howto_section.body.rowconfigure(0, weight=1)
 
         howto_text = tk.Text(
-            self._howto_frame,
+            self._howto_section.body,
             height=14,
-            font=("Courier New", 9),
+            font=FONT_MONO,
             bg=COLOURS["bg_dark"],
             fg=COLOURS["fg_primary"],
             relief="flat",
@@ -1397,89 +1412,119 @@ class Y2038InspectorApp:
             bd=0,
         )
         howto_scroll = ttk.Scrollbar(
-            self._howto_frame, orient="vertical", command=howto_text.yview
+            self._howto_section.body, orient="vertical", command=howto_text.yview
         )
         howto_text.configure(yscrollcommand=howto_scroll.set)
         howto_text.grid(row=0, column=0, sticky="nsew")
         howto_scroll.grid(row=0, column=1, sticky="ns")
-        self._howto_frame.columnconfigure(0, weight=1)
 
         howto_text.configure(state="normal")
         howto_text.insert("1.0", HOWTO_TEXT)
         howto_text.configure(state="disabled")
 
-    def _toggle_howto(self) -> None:
-        """Show or hide the How-To panel."""
-        if self._howto_visible:
-            self._howto_frame.grid_forget()
-            self._howto_btn.configure(text="▶  Show How-To / Overview")
-            self._howto_visible = False
-        else:
-            self._howto_frame.grid(
-                row=2, column=0, sticky="ew", padx=10, pady=(0, 4)
-            )
-            self._howto_btn.configure(text="▼  Hide How-To / Overview")
-            self._howto_visible = True
-
-    def _build_scroll_canvas(self) -> None:
+    def _build_modules_area(self) -> None:
         """
-        Create a scrollable canvas container for module panels.
+        Scrollable container for the module sections (row 3, stretches).
 
-        Module LabelFrames are placed inside self._modules_frame
-        (which lives on the canvas). Adding new modules does not
-        require the OS window to grow.
+        The module stack lives on a tk.Canvas with a single vertical scrollbar,
+        so when every panel is open the window can be scrolled down to reach
+        Module 01 at the bottom. Two things keep this from re-introducing the
+        earlier problems:
 
-        References
-        ----------
-        [4] scrollable canvas frame pattern
+          * The canvas window height is at least the viewport height, so when
+            everything fits, Module 01 (row weight) still fills the space; it
+            only overflows-and-scrolls once the open panels exceed the window.
+          * The wheel handler defers to whichever Treeview / Text is under the
+            pointer when that widget can still scroll, so scrolling over the
+            packet list scrolls the list, not the outer canvas.
+
+        The scrollbar auto-hides when the content already fits.
         """
-        canvas_container = ttk.Frame(self.root)
-        canvas_container.grid(row=3, column=0, sticky="nsew", padx=10, pady=6)
-        canvas_container.rowconfigure(0, weight=1)
-        canvas_container.columnconfigure(0, weight=1)
+        container = ttk.Frame(self.root)
+        container.grid(row=3, column=0, sticky="nsew", padx=10, pady=6)
+        container.rowconfigure(0, weight=1)
+        container.columnconfigure(0, weight=1)
         self.root.rowconfigure(3, weight=1)
 
         self._canvas = tk.Canvas(
-            canvas_container,
-            bg=COLOURS["bg_dark"],
-            highlightthickness=0,
+            container, bg=COLOURS["bg_dark"], highlightthickness=0,
         )
-        v_scroll = ttk.Scrollbar(
-            canvas_container, orient="vertical", command=self._canvas.yview
+        self._vscroll = ttk.Scrollbar(
+            container, orient="vertical", command=self._canvas.yview,
         )
-        self._canvas.configure(yscrollcommand=v_scroll.set)
+        self._canvas.configure(yscrollcommand=self._vscroll.set)
         self._canvas.grid(row=0, column=0, sticky="nsew")
-        v_scroll.grid(row=0, column=1, sticky="ns")
+        self._vscroll.grid(row=0, column=1, sticky="ns")
 
         self._modules_frame = ttk.Frame(self._canvas)
+        self._modules_frame.columnconfigure(0, weight=1)
         self._canvas_window = self._canvas.create_window(
-            (0, 0), window=self._modules_frame, anchor="nw"
+            (0, 0), window=self._modules_frame, anchor="nw",
         )
 
-        self._modules_frame.bind("<Configure>", self._on_frame_configure)
-        self._canvas.bind("<Configure>",        self._on_canvas_configure)
+        self._modules_frame.bind("<Configure>", self._on_modules_configure)
+        self._canvas.bind("<Configure>", self._on_canvas_configure)
+        # Wheel is bound globally so it works over any panel, but the handler
+        # hands off to a scrollable Treeview/Text under the pointer first.
+        self._canvas.bind_all("<MouseWheel>", self._on_mousewheel)
+        self._canvas.bind_all("<Button-4>", self._on_mousewheel)
+        self._canvas.bind_all("<Button-5>", self._on_mousewheel)
 
-        # Mouse-wheel scrolling (cross-platform)
-        self._canvas.bind_all("<MouseWheel>",   self._on_mousewheel)
-        self._canvas.bind_all("<Button-4>",     self._on_mousewheel_linux)
-        self._canvas.bind_all("<Button-5>",     self._on_mousewheel_linux)
-
-        self._modules_frame.columnconfigure(0, weight=1)
-
-    def _on_frame_configure(self, _event: tk.Event) -> None:
+    def _sync_scrollregion(self) -> None:
+        """Refresh the scrollregion and show/hide the scrollbar to match."""
         self._canvas.configure(scrollregion=self._canvas.bbox("all"))
+        bbox = self._canvas.bbox("all")
+        if not bbox:
+            return
+        content_h = bbox[3] - bbox[1]
+        view_h = self._canvas.winfo_height()
+        if content_h > view_h + 1:
+            self._vscroll.grid()
+        else:
+            self._vscroll.grid_remove()
+
+    def _on_modules_configure(self, _event: tk.Event) -> None:
+        self._sync_scrollregion()
 
     def _on_canvas_configure(self, event: tk.Event) -> None:
-        self._canvas.itemconfig(self._canvas_window, width=event.width)
+        # Match the inner frame to the canvas width, and give it at least the
+        # canvas height so Module 01 fills the space when everything fits.
+        req_h = self._modules_frame.winfo_reqheight()
+        self._canvas.itemconfig(
+            self._canvas_window, width=event.width, height=max(req_h, event.height),
+        )
+        self._sync_scrollregion()
+
+    def _scrollable_widget_under_pointer(self, event: tk.Event):
+        """
+        The Treeview/Text under the pointer that can still scroll, or None.
+        Lets the wheel scroll the packet list instead of the outer canvas.
+        """
+        try:
+            w = self.root.winfo_containing(event.x_root, event.y_root)
+        except Exception:                              # noqa: BLE001
+            return None
+        while w is not None and w is not self._canvas:
+            if w.winfo_class() in ("Treeview", "Text"):
+                try:
+                    first, last = w.yview()
+                    if not (first <= 0.0 and last >= 1.0):
+                        return w          # not fully shown -> it can scroll
+                except Exception:          # noqa: BLE001
+                    return None
+                return None               # fully shown -> let the canvas scroll
+            w = getattr(w, "master", None)
+        return None
 
     def _on_mousewheel(self, event: tk.Event) -> None:
-        self._canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
-
-    def _on_mousewheel_linux(self, event: tk.Event) -> None:
-        if event.num == 4:
+        if self._scrollable_widget_under_pointer(event) is not None:
+            return                        # the inner widget handles it
+        if getattr(event, "num", None) == 4:
             self._canvas.yview_scroll(-1, "units")
-        elif event.num == 5:
+        elif getattr(event, "num", None) == 5:
             self._canvas.yview_scroll(1, "units")
+        elif getattr(event, "delta", 0):
+            self._canvas.yview_scroll(int(-event.delta / 120), "units")
 
     def _build_module_protocol_panel(self) -> None:
         """
@@ -1501,7 +1546,6 @@ class Y2038InspectorApp:
         self.protocol_panel = ProtocolPanel(
             self._protocol_section.body, protocols=protocols, padding=6,
         )
-        self.protocol_panel.configure(text="")     # title now lives in the section bar
         self.protocol_panel.grid(row=0, column=0, sticky="ew")
         self._protocol_section.body.columnconfigure(0, weight=1)
 
@@ -1519,7 +1563,6 @@ class Y2038InspectorApp:
         self._modules_frame.rowconfigure(1, weight=0)
 
         self.time_panel = TimeAnalysisPanel(self._time_section.body, padding=6)
-        self.time_panel.configure(text="")
         self.time_panel.grid(row=0, column=0, sticky="ew")
         self._time_section.body.columnconfigure(0, weight=1)
 
@@ -1542,7 +1585,6 @@ class Y2038InspectorApp:
         self.file_loader_frame = FileLoaderFrame(
             self._loader_section.body, padding=10,
         )
-        self.file_loader_frame.configure(text="")
         self.file_loader_frame.grid(row=0, column=0, sticky="nsew")
         self._loader_section.body.rowconfigure(0, weight=1)
         self._loader_section.body.columnconfigure(0, weight=1)
@@ -1575,7 +1617,7 @@ class Y2038InspectorApp:
             text=f"  {TOOL_NAME}  v{VERSION}",
             bg=COLOURS["bg_mid"],
             fg=COLOURS["fg_amber"],
-            font=("Courier New", 8),
+            font=FONT_UI_SMALL,
             anchor="w",
         ).grid(row=0, column=0, sticky="w", padx=4)
 
@@ -1585,7 +1627,7 @@ class Y2038InspectorApp:
             textvariable=self._status_msg,
             bg=COLOURS["bg_mid"],
             fg=COLOURS["fg_dim"],
-            font=("Courier New", 8),
+            font=FONT_UI_SMALL,
             anchor="center",
         ).grid(row=0, column=1, sticky="ew")
 
@@ -1594,7 +1636,7 @@ class Y2038InspectorApp:
             text="For academic use only.  ",
             bg=COLOURS["bg_mid"],
             fg=COLOURS["fg_dim"],
-            font=("Courier New", 8),
+            font=FONT_UI_SMALL,
             anchor="e",
         ).grid(row=0, column=2, sticky="e")
 

@@ -95,6 +95,8 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 from typing import Optional
 
+from modules.theme import COLOURS, FONT_UI_SMALL, FONT_UI_BOLD
+
 # Shared constants – imported from root launcher
 try:
     from y2038_inspector import ASCII_ART, TOOL_NAME, VERSION
@@ -600,11 +602,11 @@ def _cmd_exists(name: str) -> bool:
 
 # Local palette (mirrors the gui_main dark-terminal theme).
 _DETAIL_COLOURS = {
-    "bg":     "#0d1117",
-    "mid":    "#161b22",
-    "fg":     "#c9d1d9",
-    "accent": "#00CC66",
-    "dim":    "#484f58",
+    "bg":     COLOURS["bg_dark"],
+    "mid":    COLOURS["bg_mid"],
+    "fg":     COLOURS["fg_primary"],
+    "accent": COLOURS["fg_accent"],
+    "dim":    COLOURS["fg_dim"],
 }
 
 
@@ -718,7 +720,7 @@ class PacketDetailWindow(tk.Toplevel):
         tk.Label(
             self, text=f"Packet #{seq}    {summary}",
             bg=_DETAIL_COLOURS["mid"], fg=_DETAIL_COLOURS["accent"],
-            font=("Courier New", 10, "bold"), anchor="w", padx=8, pady=6,
+            font=FONT_UI_BOLD, anchor="w", padx=8, pady=6,
         ).grid(row=0, column=0, sticky="ew")
 
         # ── Decoded header fields (Treeview) ────────────────────────
@@ -992,7 +994,7 @@ class PacketDetailWindow(tk.Toplevel):
             for i, a in enumerate(annots):
                 tag = f"note{i}"
                 note.tag_configure(
-                    tag, foreground="#0d1117",
+                    tag, foreground=COLOURS["bg_dark"],
                     background=self._PALETTE[i % len(self._PALETTE)])
                 note.insert(
                     "end",
@@ -1004,7 +1006,7 @@ class PacketDetailWindow(tk.Toplevel):
         """Render a payload hex dump and shade each annotated byte range."""
         for i, colour in enumerate(self._PALETTE):
             # Dark text on the bright shade reads well across the whole palette.
-            txt.tag_configure(f"hl{i}", background=colour, foreground="#0d1117")
+            txt.tag_configure(f"hl{i}", background=colour, foreground=COLOURS["bg_dark"])
 
         hex_pos = {}      # byte index -> (line, col_start, col_end) of hex pair
         asc_pos = {}      # byte index -> (line, col) of ascii char
@@ -1088,22 +1090,24 @@ class FileLoaderFrame(ttk.LabelFrame):
     """
 
     # Treeview column definitions: (column_id, heading, width, anchor)
+    # (col_id, heading, widest-expected-value, anchor, stretch). The pixel
+    # width is measured from the actual cell font at build time (see _build),
+    # so columns fit their data on HiDPI/scaled displays instead of clipping,
+    # and Info stretches to take up the slack rather than leaving a horizontal
+    # scrollbar.
     _COLUMNS = [
-        ("#",        "#",          48,  "e"),
-        ("ts",       "Timestamp UTC", 190, "w"),
-        ("proto",    "Protocol",   90,  "w"),
-        ("src",      "Src",        130, "w"),
-        ("dst",      "Dst",        130, "w"),
-        ("len",      "Len",        50,  "e"),
-        ("info",     "Info",       340, "w"),
+        ("#",     "#",             "9999999",             "e", False),
+        ("ts",    "Timestamp UTC", "2026-08-14 23:59:59.000000", "w", False),
+        ("proto", "Protocol",      "MMS/IEC61850  ",      "w", False),
+        ("src",   "Src",           "aa:bb:cc:dd:ee:ff  ", "w", False),
+        ("dst",   "Dst",           "aa:bb:cc:dd:ee:ff  ", "w", False),
+        ("len",   "Len",           "99999",               "e", False),
+        ("info",  "Info",          "TCP 12345 > 502 [SYN] rollover evidence here", "w", True),
     ]
 
     def __init__(self, parent: tk.Widget, **kwargs) -> None:
-        super().__init__(
-            parent,
-            text="  Module 01 – PCAP File Loader / Packet Viewer  ",
-            **kwargs,
-        )
+        # Title lives in the collapsible section bar (see gui_main).
+        super().__init__(parent, **kwargs)
 
         # Public state
         self.selected_path:    tk.StringVar = tk.StringVar(value="")
@@ -1161,8 +1165,8 @@ class FileLoaderFrame(ttk.LabelFrame):
         ttk.Label(
             top,
             textvariable=self.selected_path,
-            foreground="#00CC66",
-            font=("Courier New", 10, "bold"),
+            foreground=COLOURS["fg_accent"],
+            font=FONT_UI_BOLD,
             anchor="w",
         ).grid(row=0, column=1, sticky="ew")
 
@@ -1177,8 +1181,8 @@ class FileLoaderFrame(ttk.LabelFrame):
             height=5,
             state="disabled",
             font=("Courier New", 9),
-            bg="#0d1117",
-            fg="#c9d1d9",
+            bg=COLOURS["bg_dark"],
+            fg=COLOURS["fg_primary"],
             relief="flat",
             wrap="none",
             bd=0,
@@ -1215,7 +1219,7 @@ class FileLoaderFrame(ttk.LabelFrame):
             filt,
             textvariable=self._filter_count_var,
             foreground="#8b949e",
-            font=("Courier New", 8),
+            font=FONT_UI_SMALL,
         ).grid(row=0, column=2, sticky="w", padx=(10, 0))
 
         # Per-protocol colour legend (populated once protocols are known). The
@@ -1241,9 +1245,15 @@ class FileLoaderFrame(ttk.LabelFrame):
             selectmode="browse",
         )
 
-        for col_id, heading, width, anchor in self._COLUMNS:
+        # Size each column to the wider of its heading and its widest expected
+        # value, measured in the real cell font so it scales with the display.
+        import tkinter.font as tkfont
+        cell_font = tkfont.Font(family="Courier New", size=9)
+        for col_id, heading, sample, anchor, stretch in self._COLUMNS:
+            w = max(cell_font.measure(heading), cell_font.measure(sample)) + 24
             self._tree.heading(col_id, text=heading)
-            self._tree.column(col_id, width=width, anchor=anchor, minwidth=30)
+            self._tree.column(col_id, width=w, minwidth=w,
+                              anchor=anchor, stretch=stretch)
 
         v_sb = ttk.Scrollbar(tv_frame, orient="vertical",   command=self._tree.yview)
         h_sb = ttk.Scrollbar(tv_frame, orient="horizontal", command=self._tree.xview)
@@ -1264,8 +1274,8 @@ class FileLoaderFrame(ttk.LabelFrame):
         ttk.Label(
             self,
             textvariable=self._progress_var,
-            foreground="#f0a500",
-            font=("Courier New", 8),
+            foreground=COLOURS["fg_amber"],
+            font=FONT_UI_SMALL,
             anchor="w",
         ).grid(row=6, column=0, sticky="ew", padx=12, pady=(0, 6))
 
@@ -1537,12 +1547,12 @@ class FileLoaderFrame(ttk.LabelFrame):
         if not protos:
             return
         ttk.Label(self._legend, text="Time-evidence rows:",
-                  font=("Courier New", 8), foreground="#8b949e").grid(
+                  font=FONT_UI_SMALL, foreground="#8b949e").grid(
                       row=0, column=0, padx=(0, 6))
         for i, p in enumerate(protos):
             base, _ = self._proto_colours[p]
             tk.Label(self._legend, text=f" {p} ", bg=base, fg="#e6edf3",
-                     font=("Courier New", 8)).grid(row=0, column=i + 1, padx=2)
+                     font=FONT_UI_SMALL).grid(row=0, column=i + 1, padx=2)
 
     def _on_row_double_click(self, event) -> None:
         """
